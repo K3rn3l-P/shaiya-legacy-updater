@@ -1,352 +1,138 @@
-# Legacy Shaiya Updater Fork
+# Shaiya Legacy Updater
 
-This repository is a fork of [Legacy Shaiya Updater](https://github.com/elessarshaiya/shaiya-legacy-updater).
+A Windows launcher and patcher for Shaiya private servers, with its PHP and SQL Server back end, for people who run such a server.
 
-# Legacy Shaiya Updater with Modern Core
+Fork of [elessarshaiya/shaiya-legacy-updater](https://github.com/elessarshaiya/shaiya-legacy-updater): this version adds a patch-making tool, a new launcher interface, per-session game credentials and key rotation.
 
-This repository provides a legacy-style Shaiya launcher UI with a modernized runtime core for login, patch/update, repair, and SAH/ESAH handling.
+## Contents
 
-The UI keeps the classic launcher look, while behavior is driven by server-side configuration (`launcher.ini`) instead of local updater INI files.
+- [What this fork adds](#what-this-fork-adds)
+- [From upstream](#from-upstream)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Before you use it](#before-you-use-it)
+- [Usage](#usage)
+- [Branches](#branches)
+- [Works with](#works-with)
+- [Documentation](#documentation)
 
-## Main features
+## What this fork adds
 
-- Legacy WPF launcher UI targeting **.NET Framework 4.8** (`x86`).
-- Plain PS_UserData login through PHP + Microsoft SQL Server.
-- Saved-account support using a device hash + `UserUID` (no plain password table in updater DB).
-- Server-side runtime config via `ServerSide/Updater/launcher.ini` exposed by `launcher.php`.
-- Patch flow with temporary `.download` file, checksum/size validation, transactional backup, rollback.
-- ZIP traversal protection in patch extraction.
-- Repair/verify mode based on `manifest.json` `files` entries.
-- SAH/ESAH-aware update path (`data.sah` / `update.sah`).
-- Integrated launch loading panel (no separate mini-loader window).
-- Optional offscreen hide/restore of `game.exe` until ready.
-- PT0182 server-selection automation with one-shot hook and resilient fallback/recovery behavior.
+- Build patches, encrypt them and upload them over SSH from a window in Italian or English: `PatchMaker/MainWindow.xaml.cs`.
+- Verify or extract a `.patch`, and encrypt or decrypt `data.sah`: `PatchMaker/Patch/`.
+- Redesigned launcher with News, Ranking and Boss respawn tabs: `Updater/mainwindow.xaml`.
+- Edit the game's `CONFIG.INI` from a settings panel in the launcher: `Updater/MainWindow.xaml.cs`.
+- Follow downloads with speed, size and patch number; patches can also delete files through `delete.lst`: `Updater/Updater.cs`.
+- See whether the website and login server are online, or under maintenance: `Updater/Auth/ServerStatusClient.cs`.
+- More reliable automatic login: the launcher waits for the server list, then for the connection to the game server: `Updater/MainWindow.xaml.cs`.
+- Fresh credentials at every game start, and keys sent only after login: `ServerSide/Updater/api/auth/launch-provision.php`.
+- Tamper reports from the game client can log, kick, ban and block hardware: `ServerSide/Updater/api/security_report.php`.
+- Login with PBKDF2 passwords when `CheckPw_Safe` is missing, and hardware-ID blocking: `ServerSide/Updater/api/common.php`.
+- A signature file `data.safb` lets the client detect a changed `data.sah`: `Updater/Update/SafbSidecar.cs`.
+- Key rotation script that re-encrypts published patches and then restarts Windows; you schedule it yourself: `ServerSide/Scripts/Rotate-ShaiyaKeys.ps1`.
+- `manifest.json` is completed automatically from the `Patches` and `Files` folders: `ServerSide/Updater/manifest_core.php`.
+- `sahcrypt.exe` can fetch the key over SSH and be called by scripts: `SahCryptTool/main.cpp`.
 
-## Public-release notes
+## From upstream
 
-This repository was cleaned for public source sharing:
+The base launcher comes from the original project: WPF window, patching with backup and rollback, repair mode, saved accounts, ESAH handling and automatic server selection. See [elessarshaiya/shaiya-legacy-updater](https://github.com/elessarshaiya/shaiya-legacy-updater).
 
-- `ServerSide/Updater/api/config.sample.php` is the public SQL config template.
-- `ServerSide/Updater/api/config.php` is deployment-only (ignored by Git).
-- `ServerSide/Updater/launcher.sample.ini` is documentation/example only.
-- `ServerSide/Updater/launcher.ini` is deployment runtime config (ignored by Git in production setups).
-- `ServerSide/Updater/launcher.php` serves **only** `launcher.ini`.
-- SAH/ESAH keys in sample files/tools are public placeholders. Replace for production.
+## Requirements
 
-## Project layout
+| Part | Needs |
+| --- | --- |
+| Launcher | Windows, .NET Framework 4.8, administrator rights, a PT0182 game client (`game.exe`) |
+| Build | Visual Studio 2022 with C++ toolset `v143`, .NET Framework 4.8 Developer Pack |
+| Web server | Apache (for example XAMPP), PHP 7.4 or later with `sqlsrv` |
+| Database | Microsoft SQL Server 2016 SP1 or later, with an existing Shaiya database |
 
-```txt
-Updater.LegacyUI.ModernCore.sln   Main Visual Studio solution
-Updater/                          WPF launcher source
-Updater/Game/                     Offsets, process/window control, auto server-select
-Updater/Update/                   Patch, repair, manifest, transaction, SAH/ESAH
-Updater/Auth/                     Login API client and saved-account helpers
-Updater/Core/                     Config, paths, INI, logging, timeout web client
-ServerSide/Updater/               PHP API, launcher config, manifest, tools, patch folders
-ServerSide_SQL/                   SQL scripts for saved-account support
-SahCryptTool/                     C++ ESAH helper
+## Installation
 
-docs/                             Install/login/cleanup/release notes
+1. Set your own address in `Updater/Core/AppConfig.cs` (see below).
+2. Build the solution (`Release`, `x86`):
+
+   ```bat
+   build.bat
+   ```
+
+3. Set up the web server and database as described in [the installation guide](docs/INSTALL.md).
+
+`build_updater_only.bat` builds just the launcher.
+
+## Before you use it
+
+The repository keeps values from the author's own test setup. Replace them with yours.
+
+| File | What to replace |
+| --- | --- |
+| `Updater/Core/AppConfig.cs` | `BaseUrl`, `WebsiteUrl`, `RegisterUrl` (private host name) |
+| `PatchMaker/Core/PatchMakerSettings.cs` | default `SshHost` (private network address), user and server paths |
+| `SahCryptTool/main.cpp` | default `SshHost` (private network address) and the example key folder of a personal account |
+| `ServerSide/Updater/sql/02_updater_login_token.sql` | the SQL user named in `GRANT` |
+| `ServerSide/Scripts/Rotate-ShaiyaKeys.ps1` | the default server paths |
+| `ServerSide/Updater/api/security_report.php` | the paths of the log folder and of `GMSecurity.ini` |
+
+## Usage
+
+To publish a patch:
+
+1. Start `PatchMaker.exe`, fill in the SSH host, user and password, and connect. It reads the keys from the server's `GMSecurity.ini`.
+2. Choose a workspace folder and put the changed game files under its `data` folder.
+3. Write a description, leave the patch number on `auto`, and build. Stay connected: without a connection, `auto` always means number 1.
+4. Upload. This publishes the patch at once, replacing a file of the same name on the server. Players get it at their next login.
+
+`PatchMaker` saves the SSH password and the keys as plain text in `patchmaker.ini`, next to the program.
+
+Players start the launcher, log in, wait for the update and press Start Game.
+
+## Branches
+
+| Branch | Content | Use |
+| --- | --- | --- |
+| `modifiche` | Current version (default) | This one |
+| `main` | Differs only in `ServerSide/Updater/api/config.sample.php` | Not needed |
+| `modifiche-2026-05-25` | Earlier versions of the launcher window, server selection and login API | History only |
+
+## Works with
+
+An arrow shows what one project gives to another. A dashed line means that both contain the same code.
+
+```mermaid
+flowchart TD
+    r_PSM_Cmd_SecureCommandChannel["<b>PSM_Cmd-SecureCommandChannel</b><br/>server command channel"]
+    r_Shaiya_Core["<b>Shaiya-Core</b><br/>game client and server DLLs"]
+    r_shaiya_legacy_updater["<b>shaiya-legacy-updater</b><br/>launcher and patcher"]
+    r_ShaiyaServerHub["<b>ShaiyaServerHub</b><br/>server administration app"]
+    r_ShaiyaWebsite["<b>ShaiyaWebsite</b><br/>server website"]
+    r_PSM_Cmd_SecureCommandChannel -->|"kick command"| r_shaiya_legacy_updater
+    r_Shaiya_Core <-->|"client DLL, launcher"| r_shaiya_legacy_updater
+    r_shaiya_legacy_updater -->|"crypt tool, ban tables"| r_ShaiyaServerHub
+    r_shaiya_legacy_updater -.-|"same web API"| r_ShaiyaWebsite
+    style r_shaiya_legacy_updater stroke-width:4px
 ```
 
-## Build requirements
+The [complete system map](https://github.com/K3rn3l-P/ShaiyaServerHub/blob/HEAD/docs/SYSTEM-MAP.md) covers all the projects.
 
-- Windows
-- Visual Studio 2022
-- .NET Framework 4.8 Developer Pack
-- `x86` build target
+- [K3rn3l-P/Shaiya-Core](https://github.com/K3rn3l-P/Shaiya-Core): builds `sdev-client.dll`, which this launcher needs to run an encrypted `data.sah`, and `sdev-login.dll`, which checks the launch token.
+- [K3rn3l-P/ShaiyaWebsite](https://github.com/K3rn3l-P/ShaiyaWebsite): contains much of the same updater web API code: login, manifest, news, rankings and boss timers.
+- [K3rn3l-P/ShaiyaServerHub](https://github.com/K3rn3l-P/ShaiyaServerHub): uses `sahcrypt.exe` and the session and ban objects created here, and has the same key rotation script.
+- [K3rn3l-P/PSM_Cmd-SecureCommandChannel](https://github.com/K3rn3l-P/PSM_Cmd-SecureCommandChannel): creates `usp_RunCommand`, which the tamper report uses to kick a player.
 
-Build updater only:
+## Documentation
 
-```bat
-build_updater_only.bat
-```
+- [Installation guide](docs/INSTALL.md): database, web server, keys, patches, first check.
+- [Architecture](docs/ARCHITECTURE.md): the parts, how they talk, where to start reading.
+- [Changelog](CHANGELOG.md): changes by date.
+- [Server-side runtime](ServerSide/Updater/README.md): access rules, patch and repair folders.
+- [SahCryptTool](SahCryptTool/README.md): the encryption tool and its command line.
 
-Build full solution:
+## Credits
 
-```bat
-build.bat
-```
+- [elessarshaiya/shaiya-legacy-updater](https://github.com/elessarshaiya/shaiya-legacy-updater): the original launcher this fork is built on.
+- [ashershaiya/ShaiyaWebsite](https://github.com/ashershaiya/ShaiyaWebsite): Vasil's website, where the gold theme colour comes from, by way of [K3rn3l-P/ShaiyaWebsite](https://github.com/K3rn3l-P/ShaiyaWebsite).
+- DotNetZip (`Ionic.Zip`): reading and writing patch archives.
+- SSH.NET (`Renci.SshNet`): SSH and SFTP in `PatchMaker`.
 
-Or open:
+## License
 
-```txt
-Updater.LegacyUI.ModernCore.sln
-```
-
-## Server deployment
-
-Default IIS path:
-
-```txt
-C:\inetpub\wwwroot\Updater
-```
-
-Basic steps:
-
-1. Copy `ServerSide/Updater/*` to `C:\inetpub\wwwroot\Updater`.
-2. Copy `ServerSide/Updater/api/config.sample.php` to `ServerSide/Updater/api/config.php` on server.
-3. Edit `config.php` with real SQL Server credentials.
-4. Copy `ServerSide/Updater/launcher.sample.ini` to `ServerSide/Updater/launcher.ini`.
-5. Edit `launcher.ini` with real URLs + production SAH/ESAH key.
-6. Run SQL script if saved-account login is needed:
-
-```txt
-ServerSide_SQL/01_updater_auth_tables.sql
-```
-
-Security notes:
-
-- `ServerSide/Updater/.htaccess` is production-hardened.
-- Local-only endpoints are enforced both by `.htaccess` and by `ServerSide/Updater/local_only.php` (application-level guard).
-- Diagnostics (`test-*.php`) and tooling (`tools/*`) are localhost-only by default.
-- Runtime payload URLs (`Patches/*`, `Files/*`) remain public for launcher clients.
-
-Test endpoints (from localhost/server):
-
-```txt
-http://127.0.0.1/Updater/test-env.php
-http://127.0.0.1/Updater/test-db.php
-http://127.0.0.1/Updater/test-config.php
-```
-
-Expected DB test shape:
-
-```json
-{
-  "ok": true,
-  "message": "Database connection OK.",
-  "database": "PS_UserData"
-}
-```
-
-## Patch deployment
-
-Put patch files in:
-
-```txt
-C:\inetpub\wwwroot\Updater\Patches
-```
-
-Generate patch manifest entries:
-
-```txt
-http://127.0.0.1/Updater/tools/patch_hashes.php
-```
-
-Copy generated `patches` array into `manifest.json`.
-
-Patch files are ZIP payloads with `.patch` extension. Data patches should include `update.sah` + `update.saf`.
-
-## Repair deployment
-
-Put full repair files in:
-
-```txt
-C:\inetpub\wwwroot\Updater\Files
-```
-
-Generate repair manifest entries:
-
-```txt
-http://127.0.0.1/Updater/tools/file_hashes.php
-```
-
-Copy generated `files` array into `manifest.json`.
-
-## Active game offsets (PT0182)
-
-Current active set (`game-pt-ps0182.exe`):
-
-```txt
-LoginPointer    = 0x007C48FC
-PatchLoginFlow1 = 0x004D4EBF
-PatchLoginFlow2 = 0x004D1F5F
-PatchLoginFlow3 = 0x004D0DCD
-```
-
-EP5 fallback offsets remain commented in `Updater/Game/GameOffsets.cs`.
-
-## PT0182 automatic server selection (current behavior)
-
-After credential injection, launcher attempts direct server selection by:
-
-1. Waiting until PT0182 server-list state is initialized.
-2. Finding `CSelectServer` object in process memory.
-3. Writing selected index fields.
-4. Installing one-shot hook to execute original select block once.
-
-Active values:
-
-```txt
-CSelectServer vtable       = 0x007519B4
-SelectedIndex offset #1    = +0x0BD8
-SelectedIndex offset #2    = +0x1E98
-Global state pointer       = 0x022EED30
-Server list offset         = +0x0270
-Server count offset        = +0x0274
-One-shot branch            = 0x0050CC01
-Original select block      = 0x0050CCCE
-```
-
-### Resilience/recovery logic
-
-- If server-list pointer remains `0`, launcher can early-exit attempts (`AutoSelectServerObjectMissingAssumeSkipAttempts`).
-- On this condition, launcher can perform one recovery cycle (reinjection + second auto-select attempt).
-- If still not ready, launcher falls back to manual server selection.
-
-## Skip server selection mode (`CONFIG.INI`)
-
-Local client file can force skip mode:
-
-```ini
-[ADVANCED]
-SKIPSERVERSELECTION=1
-```
-
-In this mode launcher:
-
-- skips memory-based auto-select hook,
-- waits for TCP readiness (`30800 -> 30810`) with skip timeout,
-- if timeout occurs, performs one recovery cycle,
-- if still not ready, reveals manual login state cleanly.
-
-## Launcher-integrated loading flow
-
-When game starts, launcher keeps showing an internal loading panel while `game.exe` runs login/server state.
-
-By default game window is moved offscreen and restored when flow is considered ready.
-
-## Runtime configuration keys (`[Game]`)
-
-```ini
-Executable=game.exe
-Arguments=start game
-RequireOriginalClientFiles=false
-BlockPatchWhenGameRunning=true
-
-AutoSelectServer=true
-AutoSelectServerDelayMs=2500
-AutoSelectServerIndex=0
-AutoSelectServerRetries=30
-AutoSelectServerRetryDelayMs=500
-AutoSelectServerObjectMissingAssumeSkipAttempts=6
-AutoSelectRetryWhenServerListMissing=true
-AutoSelectRetryDelayMs=1200
-
-LoginTcpPort=30800
-GameTcpPort=30810
-TcpPortTransitionDelayMs=2000
-TcpPortTransitionTimeoutMs=30000
-SkipServerSelectionTcpTimeoutMs=12000
-
-HideLoginScreens=true
-LoginOverlayText=Connecting to the server...
-LoginOverlaySubText=Preparing character selection. Please wait.
-LoginOverlayRevealDelayMs=6000
-LoginOverlayFallbackRevealDelayMs=1000
-SkipServerSelectionRevealDelayMs=2000
-LoginFlowPatchRestoreDelayMs=2000
-
-HideGameWindowUntilReady=true
-GameWindowHideMode=Offscreen
-GameWindowHideWaitMs=8000
-GameWindowOffscreenX=-32000
-GameWindowOffscreenY=-32000
-```
-
-```ini
-[SahCrypt]
-Enabled=true
-UnlockPatchSah=true
-ProtectDataSahAfterPatch=true
-ProtectDataSahAfterGameExit=true
-; KeyHex / KeyText / KeyBase64 / Key (one format only)
-```
-
-## Logging behavior
-
-- **Debug build**: detailed `DEBUG/INFO/WARN/ERROR` diagnostics are written (including technical details and stack traces when available).
-- **Release build**: logging is intentionally minimal and sanitized for security:
-  - only `ERROR` entries are persisted,
-  - messages are generic (`Operation failed. See support documentation.`),
-  - only exception type is kept (example: `ExceptionType=InvalidOperationException`),
-  - no stack trace / sensitive internals are written.
-
-## SahCrypt key locations (must match)
-
-For ESAH workflows, keep server/runtime and tool keys aligned:
-
-- Server runtime key: `ServerSide/Updater/launcher.ini` -> `[SahCrypt]` (`KeyHex` preferred).
-- Public template: `ServerSide/Updater/launcher.sample.ini` -> `[SahCrypt]`.
-- C++ tool key: `SahCryptTool/main.cpp` -> `kFixedKey`.
-
-If keys are different, `SahCryptTool` may encrypt/decrypt correctly for itself but launcher runtime decryption can fail.
-
-## Automatic SahCrypt key generation on build (Visual Studio)
-
-You can regenerate and align SahCrypt keys automatically on each build.
-
-Use this pre-build command in either project (or both):
-
-```cmd
-powershell -ExecutionPolicy Bypass -File "$(SolutionDir)scripts\generate-sahcrypt-key.ps1"
-```
-
-> Important: configure the pre-build script in **only one** project (`Updater` or `SahCryptTool`) for normal solution builds.
-> If both projects execute it in the same build batch, the key is regenerated twice.
-> The second execution overwrites the first key, which can cause confusion when testing/deploying synchronized runtime/tool keys.
-
-### Option A: `Updater` project
-
-1. Right-click project `Updater` -> `Properties`.
-2. Open `Build Events` -> `Pre-build event command line`.
-3. Paste the command above.
-4. Save and build.
-
-### Option B: `SahCryptTool` project
-
-1. Right-click project `SahCryptTool` -> `Properties`.
-2. Open `Build Events` -> `Pre-Build Event` -> `Command Line`.
-3. Paste the command above.
-4. Ensure **Use In Build** is set to **Yes**.
-5. Save and build.
-
-What the script updates:
-
-- `SahCryptTool/main.cpp` (`kFixedKey`)
-- `ServerSide/Updater/launcher.ini` (`[SahCrypt] KeyHex`)
-
-Expected build output lines:
-
-- `SahCrypt key generated and applied.`
-- `Updated: ...SahCryptTool\main.cpp`
-- `Updated: ...ServerSide\Updater\launcher.ini`
-
-This keeps runtime and tool keys aligned without manual edits.
-
-## Distribuzione binario singolo (Updater.exe)
-
-The project builds a single `Updater.exe` with no external DLLs to distribute.
-`Ionic.Zip.dll` is embedded in the EXE as a resource; `App.cs` loads it automatically
-via `AssemblyResolve` if it is not found on disk.
-
-To add other future external DLLs as a single binary, add the following to `Updater.csproj`:
-
-```xml
-<EmbeddedResource Include="lib\NuovaDll.dll">
-  <LogicalName>NuovaDll.dll</LogicalName>
-</EmbeddedResource>
-```
-
-And change the Reference from `<Private>true</Private>` to `<Private>false</Private>`.
-No code change is needed: `OnAssemblyResolve` in `App.cs` loads it automatically.
-
-## Additional docs
-
-- `docs/INSTALL.md`
-- `docs/PLAIN_LOGIN.md`
-- `docs/CLEANUP_CHANGELOG.md`
-- `docs/PUBLIC_RELEASE_CHECKLIST.md`
-- `ServerSide/Updater/README.md`
-- `SahCryptTool/README.md`
+All rights reserved: see [LICENSE.txt](LICENSE.txt).

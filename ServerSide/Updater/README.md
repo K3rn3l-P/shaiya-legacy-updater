@@ -21,21 +21,9 @@ These rules are enforced by:
 - `ServerSide/Updater/tools/.htaccess`
 - `ServerSide/Updater/local_only.php` (application-level localhost guard, effective also when `.htaccess` is ignored)
 
-## Quick start (IIS)
+## Setup
 
-Recommended path:
-
-```txt
-C:\inetpub\wwwroot\Updater
-```
-
-Steps:
-
-1. Copy this folder to IIS web root.
-2. Copy `api/config.sample.php` to `api/config.php`.
-3. Fill SQL credentials in `api/config.php`.
-4. Copy `launcher.sample.ini` to `launcher.ini`.
-5. Edit `launcher.ini` values for your environment.
+See the [installation guide](../../docs/INSTALL.md).
 
 ## Runtime config source
 
@@ -49,29 +37,26 @@ Steps:
 - `launcher.ini`
 - any private deployment key material
 
-## SahCrypt key — dove si trova
+## Where the SahCrypt key lives
 
-The AES-256 key is NO LONGER in `launcher.ini` (removed for security — it was publicly accessible).
+The AES-256 key is no longer in `launcher.ini`, which is publicly accessible.
 
-**Flusso attuale:**
-
-```
-GMSecurity.ini [SETTINGS] SahKeyHex=<64-hex>
-    └─ api/config.php legge il valore
-         └─ common.php get_sah_key_hex()
-              └─ login.php success_response() → include "sahKey" nella risposta JSON
-                   └─ client riceve la chiave solo dopo autenticazione riuscita
+```txt
+GMSecurity.ini [SETTINGS] SahKeyHex
+    -> sah_key_hex in api/config.php
+    -> get_sah_key_hex() and success_response() in api/common.php
+    -> "sahKey" in the login answer, only after successful authentication
 ```
 
-**Allineamento chiavi:**
+`config.sample.php` has no `sah_key_hex` entry: add it, as described in the [installation guide](../../docs/INSTALL.md#api-configuration).
 
-| Componente | Dove si configura |
-|---|---|
-| Login server (risposta auth) | `GMSecurity.ini [SETTINGS] SahKeyHex=` |
-| SahCryptTool (crea ESAH) | `SahCryptTool/main.cpp kFixedKey` |
-| `launcher.ini [SahCrypt]` | Only Enable/Unlock/Protect flags — no key |
+| Component | Where the key comes from |
+| --- | --- |
+| Launcher | the login answer, and again `api/auth/launch-provision.php` at every game start |
+| `sahcrypt.exe` | `sahcrypt.ini`, `patchmaker.ini` or `GMSecurity.ini` over SSH |
+| `launcher.ini [SahCrypt]` | only the enable, unlock and protect flags, no key |
 
-The three keys must represent the same 32 bytes. If they differ, `data.sah` created by `sahcrypt.exe` cannot be decrypted by the launcher.
+All copies must be the same 32 bytes, or the launcher cannot decrypt `data.sah`.
 
 ## Generate a secure SahCrypt key (KeyHex)
 
@@ -92,8 +77,6 @@ Paste the result into `GMSecurity.ini` under `[SETTINGS]`:
 SahKeyHex=<64-hex-chars>
 ```
 
-Also compile the same key into `SahCryptTool/main.cpp` (`kFixedKey`).
-
 Do NOT put the key in `launcher.ini` — it is publicly accessible.
 
 ## Baseline `launcher.ini` (`[Game]`)
@@ -106,7 +89,7 @@ BlockPatchWhenGameRunning=true
 
 # The game ALWAYS goes through server selection now (SKIPSERVERSELECTION is no longer honored).
 AutoSelectServer=true
-AutoSelectServerDelayMs=800
+AutoSelectServerDelayMs=2500
 AutoSelectServerIndex=0
 AutoSelectServerRetries=30
 AutoSelectServerRetryDelayMs=500
@@ -149,30 +132,13 @@ http://127.0.0.1/Updater/test-db.php
 http://127.0.0.1/Updater/test-config.php
 ```
 
-## Patch workflow (automatico)
+## Patch workflow
 
-### Metodo raccomandato — Admin Panel web
+### With PatchMaker
 
-The simplest way is to use the **Patch Manager** [Patch Manager] in the site's admin panel:
+Build and upload the patch with `PatchMaker`, as described in the [README](../../README.md#usage).
 
-```
-Sito admin → WEBSITE → Patch Manager
-```
-
-**Procedura:**
-
-1. Edit the game files locally → put them in `data/` with the same path as the data.sah/saf
-2. Esegui `SHAIYA_MAKE.exe` localmente → ottieni `Files/data.sah` + `Files/data.saf`
-3. Rinomina: `data.sah → update.sah`, `data.saf → update.saf`
-4. Apri admin panel → WEBSITE → Patch Manager
-5. Tab "Crea da SAH/SAF": carica `update.sah` + `update.saf`, inserisci descrizione
-6. Click "Crea e Carica Patch" [Create and Upload Patch] → done
-
-Il server crea il ZIP, assegna la versione `NNNN`, aggiorna il manifest automaticamente.
-
-**Alternative:** if you already have the `.patch` file ready (created with `crea_patch.bat`), use the tab "Upload .patch diretto" [Direct .patch upload].
-
-### Metodo alternativo — Copia file manuale
+### Manual copy
 
 **One step:** copy the `.patch` file into the `Patches/` folder with a numbered name.
 
@@ -183,31 +149,32 @@ Patches/
   0003_new_content.patch
 ```
 
-The system automatically generates `patches[]`, `clientVersion` and `ManifestSha256` on every request.
+The system automatically generates `patches[]` and `clientVersion` on every request. It also fills in `ManifestSha256`, if `launcher.ini` has a `ManifestSha256=` line under `[Launcher]`.
 There is no need to modify `manifest.json` or call any additional tools.
 
-### Naming convention (obbligatoria)
+### Naming convention (required)
 
+```txt
+NNNN_description.patch
 ```
-NNNN_descrizione.patch
-```
 
-- Prefisso numerico zero-padded = ordine di applicazione
-- Sort naturale del filename = ordine versioni = version number (1-based)
-- No version skipping: the client looks for v1, v2, v3... sequentially
+- The zero-padded numeric prefix sets the order of application.
+- The version number is the position in the natural sort of file names, starting at 1.
+- No version skipping: the client looks for v1, v2, v3 and so on.
 
-### Formato file `.patch`
+### `.patch` file format
 
-ZIP contenente:
-- (opzionale) `update.sah` + `update.saf` — merge nell'archivio SAH del gioco
-- any other file — copied into the game directory with automatic backup/rollback
+A ZIP containing:
+
+- optionally `update.sah` and `update.saf`, merged into the game's SAH archive
+- optionally `delete.lst`, one relative path per line to delete
+- any other file, copied into the game folder with automatic backup and rollback
 
 ### Code alignment
 
-- Client applica versioni da `Local_ClientVersion + 1` a `clientVersion` sequenzialmente.
-- `clientVersion` = numero totale di `.patch` trovati in `Patches/` (auto).
-- URL download: `BaseUrl + "Patches/" + filename`.
-- See `tools/README.md` for full details and diagnostics.
+- The client applies versions from `Local_ClientVersion + 1` to `clientVersion` in order.
+- `clientVersion` is the number of `.patch` files in `Patches/`.
+- Download URL: `BaseUrl + "Patches/" + filename`.
 
 ## Repair workflow (step-by-step)
 
@@ -217,15 +184,7 @@ ZIP contenente:
 ServerSide/Updater/Files
 ```
 
-2. Generate repair entries (localhost only):
-
-```txt
-http://127.0.0.1/Updater/tools/file_hashes.php
-```
-
-3. Copy the generated `files` array into `manifest.json`.
-
-4. Deploy updated `manifest.json`.
+2. Nothing else is needed: `manifest.php` lists the folder on every request. A `files` array written by hand in `manifest.json` is ignored.
 
 Code alignment:
 
