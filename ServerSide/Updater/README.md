@@ -51,7 +51,7 @@ Steps:
 
 ## SahCrypt key — dove si trova
 
-La chiave AES-256 NON è più in `launcher.ini` (rimossa per sicurezza — era accessibile pubblicamente).
+The AES-256 key is NO LONGER in `launcher.ini` (removed for security — it was publicly accessible).
 
 **Flusso attuale:**
 
@@ -69,9 +69,9 @@ GMSecurity.ini [SETTINGS] SahKeyHex=<64-hex>
 |---|---|
 | Login server (risposta auth) | `GMSecurity.ini [SETTINGS] SahKeyHex=` |
 | SahCryptTool (crea ESAH) | `SahCryptTool/main.cpp kFixedKey` |
-| `launcher.ini [SahCrypt]` | Solo flag Enable/Unlock/Protect — nessuna chiave |
+| `launcher.ini [SahCrypt]` | Only Enable/Unlock/Protect flags — no key |
 
-Le tre chiavi devono rappresentare gli stessi 32 byte. Se differiscono, `data.sah` creato da `sahcrypt.exe` non è decriptabile dal launcher.
+The three keys must represent the same 32 bytes. If they differ, `data.sah` created by `sahcrypt.exe` cannot be decrypted by the launcher.
 
 ## Generate a secure SahCrypt key (KeyHex)
 
@@ -153,7 +153,7 @@ http://127.0.0.1/Updater/test-config.php
 
 ### Metodo raccomandato — Admin Panel web
 
-Il modo più semplice è usare il **Patch Manager** nel pannello admin del sito:
+The simplest way is to use the **Patch Manager** [Patch Manager] in the site's admin panel:
 
 ```
 Sito admin → WEBSITE → Patch Manager
@@ -161,20 +161,20 @@ Sito admin → WEBSITE → Patch Manager
 
 **Procedura:**
 
-1. Modifica i file game localmente → metti in `data/` con stesso percorso del data.sah/saf
+1. Edit the game files locally → put them in `data/` with the same path as the data.sah/saf
 2. Esegui `SHAIYA_MAKE.exe` localmente → ottieni `Files/data.sah` + `Files/data.saf`
 3. Rinomina: `data.sah → update.sah`, `data.saf → update.saf`
 4. Apri admin panel → WEBSITE → Patch Manager
 5. Tab "Crea da SAH/SAF": carica `update.sah` + `update.saf`, inserisci descrizione
-6. Click "Crea e Carica Patch" → fatto
+6. Click "Crea e Carica Patch" [Create and Upload Patch] → done
 
 Il server crea il ZIP, assegna la versione `NNNN`, aggiorna il manifest automaticamente.
 
-**Alternativa:** se hai già il file `.patch` pronto (creato con `crea_patch.bat`), usa il tab "Upload .patch diretto".
+**Alternative:** if you already have the `.patch` file ready (created with `crea_patch.bat`), use the tab "Upload .patch diretto" [Direct .patch upload].
 
 ### Metodo alternativo — Copia file manuale
 
-**Un solo passo:** copia il file `.patch` nella cartella `Patches/` con nome numerato.
+**One step:** copy the `.patch` file into the `Patches/` folder with a numbered name.
 
 ```
 Patches/
@@ -183,8 +183,8 @@ Patches/
   0003_new_content.patch
 ```
 
-Il sistema genera automaticamente `patches[]`, `clientVersion` e `ManifestSha256` ad ogni richiesta.
-Non è necessario modificare `manifest.json` né chiamare strumenti aggiuntivi.
+The system automatically generates `patches[]`, `clientVersion` and `ManifestSha256` on every request.
+There is no need to modify `manifest.json` or call any additional tools.
 
 ### Naming convention (obbligatoria)
 
@@ -194,20 +194,20 @@ NNNN_descrizione.patch
 
 - Prefisso numerico zero-padded = ordine di applicazione
 - Sort naturale del filename = ordine versioni = version number (1-based)
-- Nessun salto di versione: il client cerca v1, v2, v3... sequenzialmente
+- No version skipping: the client looks for v1, v2, v3... sequentially
 
 ### Formato file `.patch`
 
 ZIP contenente:
 - (opzionale) `update.sah` + `update.saf` — merge nell'archivio SAH del gioco
-- qualsiasi altro file — copiato nella dir del gioco con backup/rollback automatico
+- any other file — copied into the game directory with automatic backup/rollback
 
 ### Code alignment
 
 - Client applica versioni da `Local_ClientVersion + 1` a `clientVersion` sequenzialmente.
 - `clientVersion` = numero totale di `.patch` trovati in `Patches/` (auto).
 - URL download: `BaseUrl + "Patches/" + filename`.
-- Vedi `tools/README.md` per dettagli completi e diagnostica.
+- See `tools/README.md` for full details and diagnostics.
 
 ## Repair workflow (step-by-step)
 

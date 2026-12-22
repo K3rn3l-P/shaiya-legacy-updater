@@ -327,11 +327,11 @@ This keeps runtime and tool keys aligned without manual edits.
 
 ## Distribuzione binario singolo (Updater.exe)
 
-Il progetto compila un singolo `Updater.exe` senza DLL esterne da distribuire.
-`Ionic.Zip.dll` è embedded nell'EXE come risorsa; `App.cs` la carica automaticamente
-tramite `AssemblyResolve` se non trovata su disco.
+The project builds a single `Updater.exe` with no external DLLs to distribute.
+`Ionic.Zip.dll` is embedded in the EXE as a resource; `App.cs` loads it automatically
+via `AssemblyResolve` if it is not found on disk.
 
-Per aggiungere altre DLL esterne future come binario singolo, aggiungere in `Updater.csproj`:
+To add other future external DLLs as a single binary, add the following to `Updater.csproj`:
 
 ```xml
 <EmbeddedResource Include="lib\NuovaDll.dll">
@@ -339,8 +339,8 @@ Per aggiungere altre DLL esterne future come binario singolo, aggiungere in `Upd
 </EmbeddedResource>
 ```
 
-E cambiare la Reference da `<Private>true</Private>` a `<Private>false</Private>`.
-Nessuna modifica al codice necessaria: `OnAssemblyResolve` in `App.cs` la carica automaticamente.
+And change the Reference from `<Private>true</Private>` to `<Private>false</Private>`.
+No code change is needed: `OnAssemblyResolve` in `App.cs` loads it automatically.
 
 ## Additional docs
 
