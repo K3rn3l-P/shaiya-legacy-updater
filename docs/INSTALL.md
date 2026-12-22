@@ -71,6 +71,15 @@ The launcher downloads `launcher.ini` through `launcher.php`. See `launcher.samp
 
 Encryption keys written in `launcher.ini` are ignored: the server sends them only to a player who has logged in.
 
+The `[SahCrypt]` switches are all `true` by default:
+
+| Key | When `true` |
+| --- | --- |
+| `Enabled` | the launcher handles encrypted SAH files |
+| `UnlockPatchSah` | `update.sah` is decrypted with the patch key before it is merged |
+| `ProtectDataSahAfterPatch` | `data.sah` is encrypted again after a patch |
+| `ProtectDataSahAfterGameExit` | a plain `data.sah` is encrypted again when the game closes |
+
 To make the launcher check the manifest, add an empty `ManifestSha256=` line under `[Launcher]`. `launcher.php` fills in the value; without the line there is no check.
 
 ## Patches and repair files

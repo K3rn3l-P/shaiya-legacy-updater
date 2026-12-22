@@ -90,7 +90,7 @@ Players start the launcher, log in, wait for the update and press Start Game.
 | Branch | Content | Use |
 | --- | --- | --- |
 | `modifiche` | Current version (default) | This one |
-| `main` | Differs only in `ServerSide/Updater/api/config.sample.php` | Not needed |
+| `main` | Older version | Not needed |
 | `modifiche-2026-05-25` | Earlier versions of the launcher window, server selection and login API | History only |
 
 ## Works with

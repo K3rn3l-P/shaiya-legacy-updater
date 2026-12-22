@@ -33,6 +33,21 @@ The addresses are for the PT0182 client (`game-pt-ps0182.exe`):
 - `Updater/Game/GameOffsets.cs`: login screen.
 - `Updater/Game/GameServerSelectAutomation.cs`: server selection.
 
+The main values, all defined in `GameOffsets.cs`:
+
+| Name | Value |
+| --- | --- |
+| `LoginPointer` | `0x007C48FC` |
+| `PatchLoginFlow1` | `0x004D4EBF` |
+| `PatchLoginFlow2` | `0x004D1F5F` |
+| `PatchLoginFlow3` (no longer applied) | `0x004D0DCD` |
+| `SelectServerVTable` | `0x007519B4` |
+| `SelectServerSelectedIndex1`, `SelectServerSelectedIndex2` | `+0x0BD8`, `+0x1E98` |
+| `SelectServerGlobalStatePointer` | `0x022EED30` |
+| `SelectServerListPointerOffset`, `SelectServerCountOffset` | `+0x0270`, `+0x0274` |
+| `SelectServerUpdateInputBranch` | `0x0050CC01` |
+| `SelectServerUpdateCallOnSelectBlock` | `0x0050CCCE` |
+
 ## Encrypted data
 
 | File | Content |
