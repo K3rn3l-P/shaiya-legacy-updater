@@ -106,7 +106,7 @@ flowchart TD
     r_ShaiyaWebsite["<b>ShaiyaWebsite</b><br/>server website"]
     r_PSM_Cmd_SecureCommandChannel -->|"kick command"| r_shaiya_legacy_updater
     r_Shaiya_Core <-->|"client DLL, launcher"| r_shaiya_legacy_updater
-    r_shaiya_legacy_updater -->|"crypt tool, ban tables"| r_ShaiyaServerHub
+    r_shaiya_legacy_updater -->|"ban procedure"| r_ShaiyaServerHub
     r_shaiya_legacy_updater -.-|"same web API"| r_ShaiyaWebsite
     style r_shaiya_legacy_updater stroke-width:4px
 ```
@@ -115,7 +115,7 @@ The [complete system map](https://github.com/K3rn3l-P/ShaiyaServerHub/blob/HEAD/
 
 - [K3rn3l-P/Shaiya-Core](https://github.com/K3rn3l-P/Shaiya-Core): builds `sdev-client.dll`, which this launcher needs to run an encrypted `data.sah`, and `sdev-login.dll`, which checks the launch token.
 - [K3rn3l-P/ShaiyaWebsite](https://github.com/K3rn3l-P/ShaiyaWebsite): contains much of the same updater web API code: login, manifest, news, rankings and boss timers.
-- [K3rn3l-P/ShaiyaServerHub](https://github.com/K3rn3l-P/ShaiyaServerHub): uses `sahcrypt.exe` and the session and ban objects created here, and has the same key rotation script.
+- [K3rn3l-P/ShaiyaServerHub](https://github.com/K3rn3l-P/ShaiyaServerHub): uses the session and ban objects created here, and has the same key rotation script.
 - [K3rn3l-P/PSM_Cmd-SecureCommandChannel](https://github.com/K3rn3l-P/PSM_Cmd-SecureCommandChannel): creates `usp_RunCommand`, which the tamper report uses to kick a player.
 
 ## Documentation
